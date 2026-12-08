@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>docshift — 오프라인 문서 정리/점검</title>
+<style>
+  :root { --fg:#1a1a1a; --muted:#5b6470; --line:#d8dde4; --bg:#f6f7f9; --accent:#0b5fff; --warn:#b42318; --ok:#046c4e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.55 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+         color:var(--fg); background:var(--bg); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:18px 22px; }
+  h1 { font-size:19px; margin:0 0 6px; letter-spacing:-.2px; }
+  h1 span { color:var(--muted); font-weight:400; font-size:14px; }
+  .privacy { display:inline-block; margin-top:6px; padding:7px 11px; border-radius:6px;
+             background:#eaf7ef; border:1px solid #b7e3c6; color:var(--ok); font-weight:600; font-size:13.5px; }
+  main { max-width:1000px; margin:22px auto 60px; padding:0 18px; }
+  #drop { border:2px dashed #b9c2cf; border-radius:10px; background:#fff; padding:34px 18px; text-align:center; transition:.15s; }
+  #drop.over { border-color:var(--accent); background:#f0f5ff; }
+  #drop.blocked { border-color:#f3b6b1; background:#fff5f4; cursor:not-allowed; }
+  #drop.blocked strong { color:var(--warn); }
+  #drop strong { display:block; font-size:16px; margin-bottom:4px; }
+  #drop small { color:var(--muted); }
+  #pick { margin-top:14px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:18px 0 0; }
+  button { font:inherit; padding:9px 15px; border-radius:7px; border:1px solid #c3cbd6; background:#fff; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:#93a1b3; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  #fileinfo { margin-top:14px; color:var(--muted); font-size:13.5px; }
+  #status { margin-top:16px; font-size:13.5px; }
+  .box { margin-top:16px; padding:12px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; }
+  .box.err { border-color:#f3b6b1; background:#fff5f4; color:var(--warn); }
+  .box.warn { border-color:#f6d39a; background:#fffaf0; color:#8a5a00; }
+  .box.note { border-color:#b7e3c6; background:#f4fcf7; color:var(--ok); }
+  table { border-collapse:collapse; width:100%; background:#fff; font-size:13.5px; }
+  th, td { border:1px solid var(--line); padding:7px 9px; text-align:left; vertical-align:top; }
+  th { background:#eef1f5; font-weight:600; white-space:nowrap; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  td.val { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .scroll { overflow-x:auto; margin-top:14px; border-radius:8px; }
+  h2 { font-size:15.5px; margin:26px 0 0; }
+  footer { max-width:1000px; margin:0 auto 40px; padding:0 18px; color:var(--muted); font-size:12.5px; }
+  code { background:#eef1f5; padding:1px 5px; border-radius:4px; font-size:12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>docshift <span>— 오프라인 문서 정리/점검 (v1)</span></h1>
+  <p class="privacy">이 화면은 파일을 업로드하지 않습니다 · 서버·계정·로그인 없음 · 모든 처리는 이 브라우저 안에서 끝납니다</p>
+</header>
+
+<main>
+  <div id="drop" tabindex="0">
+    <strong>PDF를 여기에 끌어다 놓으세요</strong>
+    <small>텍스트 레이어가 있는 PDF만 됩니다 (스캔본·사진은 범위 밖)</small>
+    <div id="pick"><button type="button" id="pickBtn">파일 선택…</button>
+      <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden /></div>
+  </div>
+
+  <div id="fileinfo"></div>
+
+  <div class="row">
+    <button type="button" class="primary" data-mode="csv" disabled>표로 뽑기</button>
+    <button type="button" data-mode="check" disabled>가린 곳 점검</button>
+    <button type="button" id="clearBtn" disabled>지우기</button>
+  </div>
+
+  <div id="status"></div>
+  <div id="result"></div>
+</main>
+
+<footer>
+  파일은 <code>&lt;input type="file"&gt;</code>/드래그로 읽어 메모리에서만 처리됩니다. 네트워크 요청을 보내는 코드는 없습니다.
+  · 라이브러리는 <code>vendor/</code> 로컬 파일만 씁니다. 없으면 네트워크에서 대신 받지 않고 화면에 오류를 띄우고 입력을 막습니다.
+</footer>
+
+<!-- 로컬 우선. file:// 에서는 ESM import가 막히므로 클래식 스크립트(IIFE) 번들을 쓴다. -->
+<script src="./vendor/pdfjs.bundle.js" onerror="window.__pdfjsLocalFailed = true"></script>
+<script src="./vendor/docshift.bundle.js" onerror="window.__coreLocalFailed = true"></script>
+
+<script>
+(function () {
+  "use strict";
+  var el = function (id) { return document.getElementById(id); };
+  var state = { file: null, buffer: null, mode: null };
+  var blocked = false;
+  var MISSING_PDFJS_TEXT = "로컬 라이브러리(vendor/pdfjs.bundle.js)를 찾지 못했습니다. index.html과 같은 폴더에 vendor/가 있어야 합니다.";
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+  function msg(kind, text) { return '<div class="box ' + kind + '">' + text + "</div>"; }
+
+  async function loadPdfjs() {
+    if (window.DocShiftPdfjs) return window.DocShiftPdfjs;
+    // 폴백 없음: 로컬 번들이 없으면 조용히 넘어가지 않고 화면에 크게 실패를 알린다.
+    throw new Error(MISSING_PDFJS_TEXT);
+  }
+
+  function setButtons(on) {
+    document.querySelectorAll("button[data-mode]").forEach(function (b) { b.disabled = !on; });
+    el("clearBtn").disabled = !on;
+  }
+
+  // 로컬 라이브러리가 없을 때: 눈에 띄는 오류 + 드롭 영역/파일 선택 비활성화
+  function blockPage(html) {
+    blocked = true;
+    var d = el("drop");
+    d.classList.add("blocked");
+    d.setAttribute("aria-disabled", "true");
+    d.removeAttribute("tabindex");
+    el("pickBtn").disabled = true;
+    el("fileInput").disabled = true;
+    setButtons(false);
+    el("status").innerHTML = msg("err", html);
+  }
+
+  async function acceptFile(file) {
+    if (blocked) return;
+    el("result").innerHTML = "";
+    el("status").innerHTML = "";
+    if (!file) return;
+    var head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+    var magic = String.fromCharCode.apply(null, head);
+    if (magic !== "%PDF-") {
+      state.file = null; setButtons(false);
+      el("fileinfo").textContent = "";
+      el("status").innerHTML = msg("err", "PDF가 아닙니다 (앞 5바이트 " + esc(JSON.stringify(magic)) + "). 이 버전은 PDF만 다룹니다.");
+      return;
+    }
+    state.file = file;
+    state.buffer = null;
+    el("fileinfo").textContent = file.name + " · " + (file.size / 1024).toFixed(1) + " KB · 이 컴퓨터 밖으로 나가지 않았습니다";
+    setButtons(true);
+    el("status").innerHTML = msg("note", "파일을 읽었습니다. 모드를 고르십시오.");
+  }
+
+  async function run(mode) {
+    if (!state.file) return;
+    setButtons(false);
+    el("status").textContent = "처리 중… (파일 크기에 따라 몇 초 걸립니다)";
+    el("result").innerHTML = "";
+    try {
+      var lib = await loadPdfjs();
+      if (!window.DocShift) throw new Error("vendor/docshift.bundle.js 를 불러오지 못했습니다.");
+      if (!state.buffer) state.buffer = new Uint8Array(await state.file.arrayBuffer());
+      var res = await window.DocShift.runMode(lib, state.buffer, mode);
+      state.buffer = null; // pdf.js가 넘긴 버퍼를 detach 하므로 매번 새로 읽는다
+      state.mode = mode;
+      render(res);
+    } catch (e) {
+      if (e && e.name === "NoTextLayerError") {
+        el("status").innerHTML = msg("err", "<b>실패: 텍스트 레이어 없음.</b><br>" + esc(e.message) +
+          "<br>이 도구는 스캔 이미지·사진 PDF를 읽지 않습니다(<code>README</code>의 범위 밖 항목).");
+      } else {
+        el("status").innerHTML = msg("err", "<b>실패:</b> " + esc(e && e.message ? e.message : String(e)));
+      }
+    } finally {
+      setButtons(true);
+    }
+  }
+
+  function render(res) {
+    var stats = " · " + res.stats.pages + "페이지 · 인식 문자 " + res.stats.chars + "자";
+    if (res.mode === "csv") {
+      var rows = res.rows;
+      el("status").innerHTML = msg(rows.length ? "note" : "warn",
+        rows.length ? ("추출 완료: " + rows.length + "행" + stats + " · 빈 칸은 '문서에 없음'을 뜻하며 추측해서 채우지 않았습니다.")
+                    : ("텍스트는 읽었지만 인보이스 필드를 찾지 못했습니다" + stats + ". 빈 CSV를 내보냅니다."));
+      var cols = window.DocShift.CSV_COLUMNS;
+      var h = "<h2>결과</h2><div class='row'><button type='button' id='dl' class='primary'>CSV 내려받기 (Excel에서 열기)</button></div>";
+      h += "<div class='scroll'><table><thead><tr>";
+      cols.forEach(function (c) { h += "<th>" + esc(c) + "</th>"; });
+      h += "</tr></thead><tbody>";
+      rows.forEach(function (r) {
+        h += "<tr>";
+        cols.forEach(function (c) {
+          h += "<td class='" + (c === "금액" || c === "원본페이지" ? "num" : "") + "'>" + esc(r[c]) + "</td>";
+        });
+        h += "</tr>";
+      });
+      if (!rows.length) h += "<tr><td colspan='" + cols.length + "'>(추출된 행 없음)</td></tr>";
+      h += "</tbody></table></div>";
+      el("result").innerHTML = h;
+      el("dl").onclick = function () {
+        var blob = new Blob(["\uFEFF" + res.csv], { type: "text/csv;charset=utf-8" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = ((state.file && state.file.name) || "docshift").replace(/\.pdf$/i, "") + ".csv";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      };
+      return;
+    }
+
+    var f = res.findings;
+    el("status").innerHTML = msg("warn",
+      "<b>검사 결과: 후보 " + f.length + "건</b>" + stats +
+      "<br>이것은 <b>점검표</b>이며 <b>안전 판정이 아닙니다</b>. 후보가 0건이어도 안전을 뜻하지 않고, " +
+      "패턴에 걸린 것이 모두 민감정보인 것도 아닙니다. 원본과 대조해 사람이 확인하십시오. " +
+      "이 도구는 자동으로 가리지 않습니다(자동 마스킹은 범위 밖).");
+    if (!f.length) { el("result").innerHTML = msg("note", "패턴에 걸린 후보가 없습니다. 그래도 안전 판정이 아닙니다."); return; }
+    var t = "<h2>후보 목록</h2><div class='scroll'><table><thead><tr>" +
+      "<th>페이지</th><th>유형</th><th>값</th><th>위치(x, y)</th><th>판정 근거</th><th>문맥</th>" +
+      "</tr></thead><tbody>";
+    f.forEach(function (x) {
+      t += "<tr><td class='num'>" + x["페이지"] + "</td><td>" + esc(x["유형"]) + "</td><td class='val'>" +
+        esc(x["값"]) + "</td><td class='num'>" + esc(x["위치"]) + "</td><td>" + esc(x["신뢰"]) +
+        "</td><td class='val'>" + esc(x["문맥"]) + "</td></tr>";
+    });
+    t += "</tbody></table></div>";
+    el("result").innerHTML = t;
+  }
+
+  // ---- 드래그 앤 드롭 ----
+  var drop = el("drop");
+  ["dragenter", "dragover"].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); });
+  });
+  ["dragleave", "drop"].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("over"); });
+  });
+  drop.addEventListener("drop", function (e) {
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) acceptFile(f);
+  });
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { e.preventDefault(); });
+
+  el("pickBtn").onclick = function () { el("fileInput").click(); };
+  el("fileInput").onchange = function (e) { if (e.target.files[0]) acceptFile(e.target.files[0]); };
+  document.querySelectorAll("button[data-mode]").forEach(function (b) {
+    b.onclick = function () { run(b.getAttribute("data-mode")); };
+  });
+  el("clearBtn").onclick = function () {
+    state = { file: null, buffer: null, mode: null };
+    el("fileinfo").textContent = ""; el("status").innerHTML = ""; el("result").innerHTML = "";
+    el("fileInput").value = ""; setButtons(false);
+  };
+
+  // 자가 점검용 최소 훅 (selftest-browser.html 이 같은 경로로 호출한다)
+  window.__docshift = { run: run, acceptFile: acceptFile, loadPdfjs: loadPdfjs };
+
+  if (window.__coreLocalFailed) {
+    el("status").innerHTML = msg("err", "로컬 <code>vendor/docshift.bundle.js</code> 를 찾지 못했습니다. 이 파일이 없으면 동작하지 않습니다. " +
+      "<code>npm run build</code> 로 다시 만들거나 배포본을 그대로 두십시오.");
+  } else if (window.__pdfjsLocalFailed) {
+    blockPage("로컬 라이브러리(<code>vendor/pdfjs.bundle.js</code>)를 <b>찾지 못했습니다.</b> " +
+      "<code>index.html</code>과 같은 폴더에 <code>vendor/</code>가 있어야 합니다. " +
+      "네트워크에서 대신 받아오지 않으므로 이 상태로는 동작하지 않습니다.");
+  }
+})();
+</script>
+</body>
+</html>

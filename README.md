@@ -1,0 +1,69 @@
+# docshift
+
+**Reads the text layer of a PDF entirely inside your browser — no upload, no server, no account — and gives you either a CSV row per document page or a checklist of likely sensitive values.**
+
+## Run it (two steps)
+
+1. Download this repository: green **Code** button → **Download ZIP**, then unzip. (Or `git clone`.)
+2. Open `index.html` in any modern browser — double-click it. That's it.
+
+No install, no build step, no server, no internet connection needed. Keep `index.html`, `vendor/` and `samples/` as siblings in the same folder; `vendor/` holds the two local script bundles the page loads.
+
+The interface text is Korean in v1. Drag a PDF onto the drop zone (or use 파일 선택… = "choose file"), then pick a mode:
+
+- **표로 뽑기** — "extract table"
+- **가린 곳 점검** — "check redactions"
+
+## What it outputs
+
+**Extract mode (표로 뽑기)** — a CSV table you can download, with one row per page of the document (a single-page invoice gives one row; a page with no recognisable fields produces no row). Seven columns, Korean headers:
+
+| 문서명 | 날짜 | 금액 | 통화 | 발행처 | 문서번호 | 원본페이지 |
+|---|---|---|---|---|---|---|
+| document type | date | amount | currency | issuer | document number | source page |
+
+An empty cell means *not found in the document* — the tool never guesses or fills a field from context.
+
+**Check mode (가린 곳 점검)** — a list of candidate sensitive values, one per row: **page number, type, value, position (x, y in the page's coordinate space, plus the character range inside that line), why it matched, and the surrounding text.** Types covered: Korean resident registration number, US SSN, email address, phone number (Korean, +82, US), account number (label-based and pattern-based), and name candidates.
+
+This is a checklist, **not a safety verdict**: zero candidates does not mean the document is clean, and a pattern hit is not necessarily sensitive. Compare against the original yourself. The tool never modifies the PDF and never applies redaction for you.
+
+## What it does NOT do
+
+- **No OCR.** Scanned or photographed PDFs have no text layer and fail with a visible error ("text layer not found") instead of producing empty rows. Try `samples/scanned-no-text.pdf` to see it.
+- **No cloud, no uploads, no accounts, no telemetry.** Your file goes from the file picker into memory and stays there.
+- **No server, no background process, no network dependency.** There is nothing to install and nothing running after you close the tab. If `vendor/` is missing, the page shows an error and disables the drop zone rather than fetching the library from a CDN.
+- **No automatic redaction.** It points at candidates; a human decides.
+- Only PDFs, only text-layer PDFs, and only Korean and US patterns. Non-PDF files and password-protected PDFs are rejected.
+
+## Prove it makes zero network requests
+
+```sh
+grep -c -E "fetch\(|XMLHttpRequest|WebSocket|sendBeacon|https?://" index.html vendor/docshift.bundle.js
+```
+
+Expected output — both files zero:
+
+```
+index.html:0
+vendor/docshift.bundle.js:0
+```
+
+Those two files are the page and its application code; the only other script the page loads is `vendor/pdfjs.bundle.js`, a local file. The vendored pdf.js bundle does contain pdf.js's own URL-loading transport code, but docshift never hands it a URL: your file arrives through `<input type="file">` and reaches pdf.js as bytes (`getDocument({ data })`), never as an address.
+
+For a runtime confirmation: open DevTools → **Network** tab, clear it, drop a PDF in, run both modes, and watch that no request appears.
+
+## Samples
+
+Synthetic, generated for this repository — no real people or companies. The results are deterministic:
+
+| File | Expected result |
+|---|---|
+| `samples/clean-invoice.pdf` | extract: 1 row — 세금계산서 / 2024-03-15 / 1320000 / KRW / 한결세무법인 / TAX-2024-0142 / page 1 |
+| `samples/invoice-en.pdf` | extract: 1 row — INVOICE / 2024-11-08 / 4850.00 / USD / Northwind Accounting LLP / INV-2024-2211 / page 1 |
+| `samples/pii-contract.pdf` | check: 8 candidates on 2 pages (4 + 4) |
+| `samples/scanned-no-text.pdf` | fails: "text layer not found (0 characters recognized, threshold 20)" |
+
+## License
+
+MIT — see [LICENSE](LICENSE). The vendored PDF renderer is [pdf.js](https://github.com/mozilla/pdf.js), built from `pdfjs-dist` 6.5.438 and licensed Apache-2.0 by Mozilla; that license applies to `vendor/pdfjs.bundle.js`.
