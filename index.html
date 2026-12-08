@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>docshift — 오프라인 문서 정리/점검</title>
+<title>docshift — offline document extractor and check (v1)</title>
 <style>
   :root { --fg:#1a1a1a; --muted:#5b6470; --line:#d8dde4; --bg:#f6f7f9; --accent:#0b5fff; --warn:#b42318; --ok:#046c4e; }
   * { box-sizing: border-box; }
@@ -46,24 +46,24 @@
 </head>
 <body>
 <header>
-  <h1>docshift <span>— 오프라인 문서 정리/점검 (v1)</span></h1>
-  <p class="privacy">이 화면은 파일을 업로드하지 않습니다 · 서버·계정·로그인 없음 · 모든 처리는 이 브라우저 안에서 끝납니다</p>
+  <h1>docshift <span>— offline document extractor and check (v1)</span></h1>
+  <p class="privacy">This page never uploads your file · no server, no account, no login · everything runs inside this browser</p>
 </header>
 
 <main>
   <div id="drop" tabindex="0">
-    <strong>PDF를 여기에 끌어다 놓으세요</strong>
-    <small>텍스트 레이어가 있는 PDF만 됩니다 (스캔본·사진은 범위 밖)</small>
-    <div id="pick"><button type="button" id="pickBtn">파일 선택…</button>
+    <strong>Drag a PDF here</strong>
+    <small>Text-layer PDFs only (scans and photos are out of scope)</small>
+    <div id="pick"><button type="button" id="pickBtn">Choose file…</button>
       <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden /></div>
   </div>
 
   <div id="fileinfo"></div>
 
   <div class="row">
-    <button type="button" class="primary" data-mode="csv" disabled>표로 뽑기</button>
-    <button type="button" data-mode="check" disabled>가린 곳 점검</button>
-    <button type="button" id="clearBtn" disabled>지우기</button>
+    <button type="button" class="primary" data-mode="csv" disabled>Extract to table</button>
+    <button type="button" data-mode="check" disabled>Check for exposed data</button>
+    <button type="button" id="clearBtn" disabled>Clear</button>
   </div>
 
   <div id="status"></div>
@@ -71,11 +71,11 @@
 </main>
 
 <footer>
-  파일은 <code>&lt;input type="file"&gt;</code>/드래그로 읽어 메모리에서만 처리됩니다. 네트워크 요청을 보내는 코드는 없습니다.
-  · 라이브러리는 <code>vendor/</code> 로컬 파일만 씁니다. 없으면 네트워크에서 대신 받지 않고 화면에 오류를 띄우고 입력을 막습니다.
+  The file is read through <code>&lt;input type="file"&gt;</code> or drag and drop and processed in memory only. There is no code that sends a network request.
+  · The libraries are local files under <code>vendor/</code> only. If they are missing, the page shows an error and blocks input instead of fetching them from the network.
 </footer>
 
-<!-- 로컬 우선. file:// 에서는 ESM import가 막히므로 클래식 스크립트(IIFE) 번들을 쓴다. -->
+<!-- Local first. ESM imports are blocked on file://, so we use classic script (IIFE) bundles. -->
 <script src="./vendor/pdfjs.bundle.js" onerror="window.__pdfjsLocalFailed = true"></script>
 <script src="./vendor/docshift.bundle.js" onerror="window.__coreLocalFailed = true"></script>
 
@@ -85,7 +85,7 @@
   var el = function (id) { return document.getElementById(id); };
   var state = { file: null, buffer: null, mode: null };
   var blocked = false;
-  var MISSING_PDFJS_TEXT = "로컬 라이브러리(vendor/pdfjs.bundle.js)를 찾지 못했습니다. index.html과 같은 폴더에 vendor/가 있어야 합니다.";
+  var MISSING_PDFJS_TEXT = "Local library (vendor/pdfjs.bundle.js) not found. A vendor/ folder must sit next to index.html.";
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
@@ -96,7 +96,7 @@
 
   async function loadPdfjs() {
     if (window.DocShiftPdfjs) return window.DocShiftPdfjs;
-    // 폴백 없음: 로컬 번들이 없으면 조용히 넘어가지 않고 화면에 크게 실패를 알린다.
+    // No fallback: if the local bundle is missing we fail loudly on screen instead of quietly.
     throw new Error(MISSING_PDFJS_TEXT);
   }
 
@@ -105,7 +105,7 @@
     el("clearBtn").disabled = !on;
   }
 
-  // 로컬 라이브러리가 없을 때: 눈에 띄는 오류 + 드롭 영역/파일 선택 비활성화
+  // Local library missing: a visible error plus a disabled drop zone / file picker
   function blockPage(html) {
     blocked = true;
     var d = el("drop");
@@ -128,35 +128,35 @@
     if (magic !== "%PDF-") {
       state.file = null; setButtons(false);
       el("fileinfo").textContent = "";
-      el("status").innerHTML = msg("err", "PDF가 아닙니다 (앞 5바이트 " + esc(JSON.stringify(magic)) + "). 이 버전은 PDF만 다룹니다.");
+      el("status").innerHTML = msg("err", "Not a PDF (first 5 bytes " + esc(JSON.stringify(magic)) + "). This version only handles PDFs.");
       return;
     }
     state.file = file;
     state.buffer = null;
-    el("fileinfo").textContent = file.name + " · " + (file.size / 1024).toFixed(1) + " KB · 이 컴퓨터 밖으로 나가지 않았습니다";
+    el("fileinfo").textContent = file.name + " · " + (file.size / 1024).toFixed(1) + " KB · never left this computer";
     setButtons(true);
-    el("status").innerHTML = msg("note", "파일을 읽었습니다. 모드를 고르십시오.");
+    el("status").innerHTML = msg("note", "File loaded. Choose a mode.");
   }
 
   async function run(mode) {
     if (!state.file) return;
     setButtons(false);
-    el("status").textContent = "처리 중… (파일 크기에 따라 몇 초 걸립니다)";
+    el("status").textContent = "Working… (a few seconds, depending on file size)";
     el("result").innerHTML = "";
     try {
       var lib = await loadPdfjs();
-      if (!window.DocShift) throw new Error("vendor/docshift.bundle.js 를 불러오지 못했습니다.");
+      if (!window.DocShift) throw new Error("Could not load vendor/docshift.bundle.js.");
       if (!state.buffer) state.buffer = new Uint8Array(await state.file.arrayBuffer());
       var res = await window.DocShift.runMode(lib, state.buffer, mode);
-      state.buffer = null; // pdf.js가 넘긴 버퍼를 detach 하므로 매번 새로 읽는다
+      state.buffer = null; // pdf.js detaches the buffer it is given, so re-read it each time
       state.mode = mode;
       render(res);
     } catch (e) {
       if (e && e.name === "NoTextLayerError") {
-        el("status").innerHTML = msg("err", "<b>실패: 텍스트 레이어 없음.</b><br>" + esc(e.message) +
-          "<br>이 도구는 스캔 이미지·사진 PDF를 읽지 않습니다(<code>README</code>의 범위 밖 항목).");
+        el("status").innerHTML = msg("err", "<b>Failed: no text layer.</b><br>" + esc(e.message) +
+          "<br>This tool does not read scanned or photographed PDFs (an out-of-scope item in <code>README</code>).");
       } else {
-        el("status").innerHTML = msg("err", "<b>실패:</b> " + esc(e && e.message ? e.message : String(e)));
+        el("status").innerHTML = msg("err", "<b>Failed:</b> " + esc(e && e.message ? e.message : String(e)));
       }
     } finally {
       setButtons(true);
@@ -164,25 +164,25 @@
   }
 
   function render(res) {
-    var stats = " · " + res.stats.pages + "페이지 · 인식 문자 " + res.stats.chars + "자";
+    var stats = " · " + res.stats.pages + " page(s) · " + res.stats.chars + " characters read";
     if (res.mode === "csv") {
       var rows = res.rows;
       el("status").innerHTML = msg(rows.length ? "note" : "warn",
-        rows.length ? ("추출 완료: " + rows.length + "행" + stats + " · 빈 칸은 '문서에 없음'을 뜻하며 추측해서 채우지 않았습니다.")
-                    : ("텍스트는 읽었지만 인보이스 필드를 찾지 못했습니다" + stats + ". 빈 CSV를 내보냅니다."));
+        rows.length ? ("Extracted " + rows.length + " row(s)" + stats + " · an empty cell means 'not in the document' — nothing was guessed.")
+                    : ("The text was read, but no invoice field was found" + stats + ". An empty CSV is exported."));
       var cols = window.DocShift.CSV_COLUMNS;
-      var h = "<h2>결과</h2><div class='row'><button type='button' id='dl' class='primary'>CSV 내려받기 (Excel에서 열기)</button></div>";
+      var h = "<h2>Result</h2><div class='row'><button type='button' id='dl' class='primary'>Download CSV (open in Excel)</button></div>";
       h += "<div class='scroll'><table><thead><tr>";
       cols.forEach(function (c) { h += "<th>" + esc(c) + "</th>"; });
       h += "</tr></thead><tbody>";
       rows.forEach(function (r) {
         h += "<tr>";
         cols.forEach(function (c) {
-          h += "<td class='" + (c === "금액" || c === "원본페이지" ? "num" : "") + "'>" + esc(r[c]) + "</td>";
+          h += "<td class='" + (c === "amount" || c === "source_page" ? "num" : "") + "'>" + esc(r[c]) + "</td>";
         });
         h += "</tr>";
       });
-      if (!rows.length) h += "<tr><td colspan='" + cols.length + "'>(추출된 행 없음)</td></tr>";
+      if (!rows.length) h += "<tr><td colspan='" + cols.length + "'>(no rows extracted)</td></tr>";
       h += "</tbody></table></div>";
       el("result").innerHTML = h;
       el("dl").onclick = function () {
@@ -198,24 +198,24 @@
 
     var f = res.findings;
     el("status").innerHTML = msg("warn",
-      "<b>검사 결과: 후보 " + f.length + "건</b>" + stats +
-      "<br>이것은 <b>점검표</b>이며 <b>안전 판정이 아닙니다</b>. 후보가 0건이어도 안전을 뜻하지 않고, " +
-      "패턴에 걸린 것이 모두 민감정보인 것도 아닙니다. 원본과 대조해 사람이 확인하십시오. " +
-      "이 도구는 자동으로 가리지 않습니다(자동 마스킹은 범위 밖).");
-    if (!f.length) { el("result").innerHTML = msg("note", "패턴에 걸린 후보가 없습니다. 그래도 안전 판정이 아닙니다."); return; }
-    var t = "<h2>후보 목록</h2><div class='scroll'><table><thead><tr>" +
-      "<th>페이지</th><th>유형</th><th>값</th><th>위치(x, y)</th><th>판정 근거</th><th>문맥</th>" +
+      "<b>Check result: " + f.length + " candidate(s)</b>" + stats +
+      "<br>This is a <b>checklist</b>, not a <b>safety verdict</b>. Zero candidates does not mean the document is clean, and " +
+      "a pattern hit is not always sensitive data. Compare it with the original yourself. " +
+      "This tool never redacts anything (automatic masking is out of scope).");
+    if (!f.length) { el("result").innerHTML = msg("note", "No candidate matched a pattern. That is still not a safety verdict."); return; }
+    var t = "<h2>Candidates</h2><div class='scroll'><table><thead><tr>" +
+      "<th>Page</th><th>Type</th><th>Value</th><th>Position (x, y)</th><th>Basis</th><th>Context</th>" +
       "</tr></thead><tbody>";
     f.forEach(function (x) {
-      t += "<tr><td class='num'>" + x["페이지"] + "</td><td>" + esc(x["유형"]) + "</td><td class='val'>" +
-        esc(x["값"]) + "</td><td class='num'>" + esc(x["위치"]) + "</td><td>" + esc(x["신뢰"]) +
-        "</td><td class='val'>" + esc(x["문맥"]) + "</td></tr>";
+      t += "<tr><td class='num'>" + x["page"] + "</td><td>" + esc(x["type"]) + "</td><td class='val'>" +
+        esc(x["value"]) + "</td><td class='num'>" + esc(x["location"]) + "</td><td>" + esc(x["confidence"]) +
+        "</td><td class='val'>" + esc(x["context"]) + "</td></tr>";
     });
     t += "</tbody></table></div>";
     el("result").innerHTML = t;
   }
 
-  // ---- 드래그 앤 드롭 ----
+  // ---- Drag and drop ----
   var drop = el("drop");
   ["dragenter", "dragover"].forEach(function (ev) {
     drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); });
@@ -241,16 +241,16 @@
     el("fileInput").value = ""; setButtons(false);
   };
 
-  // 자가 점검용 최소 훅 (selftest-browser.html 이 같은 경로로 호출한다)
+  // Minimal hook for the self test (selftest-browser.html calls it through the same paths)
   window.__docshift = { run: run, acceptFile: acceptFile, loadPdfjs: loadPdfjs };
 
   if (window.__coreLocalFailed) {
-    el("status").innerHTML = msg("err", "로컬 <code>vendor/docshift.bundle.js</code> 를 찾지 못했습니다. 이 파일이 없으면 동작하지 않습니다. " +
-      "<code>npm run build</code> 로 다시 만들거나 배포본을 그대로 두십시오.");
+    el("status").innerHTML = msg("err", "Local <code>vendor/docshift.bundle.js</code> not found. The page cannot work without it. " +
+      "Rebuild it with <code>npm run build</code> or keep the shipped copy as it is.");
   } else if (window.__pdfjsLocalFailed) {
-    blockPage("로컬 라이브러리(<code>vendor/pdfjs.bundle.js</code>)를 <b>찾지 못했습니다.</b> " +
-      "<code>index.html</code>과 같은 폴더에 <code>vendor/</code>가 있어야 합니다. " +
-      "네트워크에서 대신 받아오지 않으므로 이 상태로는 동작하지 않습니다.");
+    blockPage("Local library (<code>vendor/pdfjs.bundle.js</code>) <b>not found.</b> " +
+      "A <code>vendor/</code> folder must sit next to <code>index.html</code>. " +
+      "It is never fetched from the network, so the page cannot work in this state.");
   }
 })();
 </script>

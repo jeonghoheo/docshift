@@ -23,28 +23,34 @@ Contact: **iskrakr1992@gmail.com**
 
 No install, no build step, no server, no internet connection needed. Keep `index.html`, `vendor/` and `samples/` as siblings in the same folder; `vendor/` holds the two local script bundles the page loads.
 
-The interface text is Korean in v1. Drag a PDF onto the drop zone (or use 파일 선택… = "choose file"), then pick a mode:
+The interface is English. Drag a PDF onto the drop zone (or use **Choose file…**), then pick a mode:
 
-- **표로 뽑기** — "extract table"
-- **가린 곳 점검** — "check redactions"
+- **Extract to table** — invoice fields into a CSV table you can open in Excel
+- **Check for exposed data** — candidate sensitive values as a checklist
 
 ## What it outputs
 
-**Extract mode (표로 뽑기)** — a CSV table you can download, with one row per page of the document (a single-page invoice gives one row; a page with no recognisable fields produces no row). Seven columns, Korean headers:
+**Extract to table** — a CSV table you can download, with one row per page of the document (a single-page invoice gives one row; a page with no recognisable fields produces no row). Seven columns, always with the same English header line:
 
-| 문서명 | 날짜 | 금액 | 통화 | 발행처 | 문서번호 | 원본페이지 |
+```
+document_type,date,amount,currency,issuer,document_number,source_page
+```
+
+| document_type | date | amount | currency | issuer | document_number | source_page |
 |---|---|---|---|---|---|---|
 | document type | date | amount | currency | issuer | document number | source page |
 
+The header stays this fixed ASCII line whatever language the document is in. Cell values are copied out of the PDF as printed, so a Korean invoice keeps its Korean document type and issuer name.
+
 An empty cell means *not found in the document* — the tool never guesses or fills a field from context.
 
-**Check mode (가린 곳 점검)** — a list of candidate sensitive values, one per row: **page number, type, value, position (x, y in the page's coordinate space, plus the character range inside that line), why it matched, and the surrounding text.** Types covered: Korean resident registration number, US SSN, email address, phone number (Korean, +82, US), account number (label-based and pattern-based), and name candidates.
+**Check for exposed data** — a table of candidate sensitive values, one per row: **Page, Type, Value, Position (x, y in the page's coordinate space, plus the character range inside that line), Basis** (why it matched) and **Context** (the surrounding text). Types covered: Korean resident registration number, US SSN, email address, phone number (Korean, +82, US), account number (label-based and pattern-based), and name candidates.
 
 This is a checklist, **not a safety verdict**: zero candidates does not mean the document is clean, and a pattern hit is not necessarily sensitive. Compare against the original yourself. The tool never modifies the PDF and never applies redaction for you.
 
 ## What it does NOT do
 
-- **No OCR.** Scanned or photographed PDFs have no text layer and fail with a visible error ("text layer not found") instead of producing empty rows. Try `samples/scanned-no-text.pdf` to see it.
+- **No OCR.** Scanned or photographed PDFs have no text layer and fail with a visible error ("Text layer not found") instead of producing empty rows. Try `samples/scanned-no-text.pdf` to see it.
 - **No cloud, no uploads, no accounts, no telemetry.** Your file goes from the file picker into memory and stays there.
 - **No server, no background process, no network dependency.** There is nothing to install and nothing running after you close the tab. If `vendor/` is missing, the page shows an error and disables the drop zone rather than fetching the library from a CDN.
 - **No automatic redaction.** It points at candidates; a human decides.
@@ -75,10 +81,12 @@ Synthetic, generated for this repository — no real people or companies. The re
 
 | File | Expected result |
 |---|---|
-| `samples/clean-invoice.pdf` | extract: 1 row — 세금계산서 / 2024-03-15 / 1320000 / KRW / 한결세무법인 / TAX-2024-0142 / page 1 |
+| `samples/clean-invoice.pdf` | extract: 1 row — 2024-03-15 / 1320000 / KRW / TAX-2024-0142 / page 1 (document type and issuer are Korean text copied from the PDF unchanged) |
 | `samples/invoice-en.pdf` | extract: 1 row — INVOICE / 2024-11-08 / 4850.00 / USD / Northwind Accounting LLP / INV-2024-2211 / page 1 |
 | `samples/pii-contract.pdf` | check: 8 candidates on 2 pages (4 + 4) |
-| `samples/scanned-no-text.pdf` | fails: "text layer not found (0 characters recognized, threshold 20)" |
+| `samples/scanned-no-text.pdf` | fails: "Text layer not found (0 characters recognized, threshold 20)" |
+
+One invoice sample is a Korean tax invoice and the other is an English invoice. Extraction rules cover both languages, and extracted values stay exactly as printed — the header line is the only thing that is always English.
 
 ## License
 

@@ -1,30 +1,33 @@
-(() => {
+var DocShift = (() => {
   var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
   var __export = (target, all) => {
     for (var name in all)
       __defProp(target, name, { get: all[name], enumerable: true });
   };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // app.mjs
+  var app_exports = {};
+  __export(app_exports, {
+    CSV_COLUMNS: () => CSV_COLUMNS,
+    MODES: () => MODES,
+    NoTextLayerError: () => NoTextLayerError,
+    runMode: () => runMode
+  });
 
   // core.mjs
-  var core_exports = {};
-  __export(core_exports, {
-    CSV_COLUMNS: () => CSV_COLUMNS,
-    MIN_TEXT_CHARS: () => MIN_TEXT_CHARS,
-    displayWidth: () => displayWidth,
-    extractRowFromLines: () => extractRowFromLines,
-    extractRows: () => extractRows,
-    formatFindingsTable: () => formatFindingsTable,
-    itemsToLines: () => itemsToLines,
-    normalizeCurrency: () => normalizeCurrency,
-    normalizeDate: () => normalizeDate,
-    padEndW: () => padEndW,
-    scanLine: () => scanLine,
-    scanPages: () => scanPages,
-    textLayerStats: () => textLayerStats,
-    toCsv: () => toCsv,
-    xAt: () => xAt
-  });
-  var CSV_COLUMNS = ["\uBB38\uC11C\uBA85", "\uB0A0\uC9DC", "\uAE08\uC561", "\uD1B5\uD654", "\uBC1C\uD589\uCC98", "\uBB38\uC11C\uBC88\uD638", "\uC6D0\uBCF8\uD398\uC774\uC9C0"];
+  var CSV_COLUMNS = ["document_type", "date", "amount", "currency", "issuer", "document_number", "source_page"];
   function itemsToLines(items) {
     const raw = [];
     for (const it of items) {
@@ -108,7 +111,7 @@
     }
     return null;
   }
-  var DATE_RE = /(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?/;
+  var DATE_RE = /(\d{4})\s*[-./\uB144]\s*(\d{1,2})\s*[-./\uC6D4]\s*(\d{1,2})\s*\uC77C?/;
   function normalizeDate(s) {
     if (!s) return "";
     const m = DATE_RE.exec(s);
@@ -118,11 +121,11 @@
     return `${m[1]}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   }
   var AMOUNT_LABELS_PRIORITY = [
-    /(?:합계\s*금액|총\s*금액|총액|청구\s*금액|결제\s*금액|grand\s*total|total\s*amount|amount\s*due|balance\s*due|total)\s*[:：]?/i,
-    /(?:계약\s*금액|공급\s*가액|공급가|보증금|금액|subtotal|deposit|amount)\s*[:：]?/i
+    /(?:\uD569\uACC4\s*\uAE08\uC561|\uCD1D\s*\uAE08\uC561|\uCD1D\uC561|\uCCAD\uAD6C\s*\uAE08\uC561|\uACB0\uC81C\s*\uAE08\uC561|grand\s*total|total\s*amount|amount\s*due|balance\s*due|total)\s*[:：]?/i,
+    /(?:\uACC4\uC57D\s*\uAE08\uC561|\uACF5\uAE09\s*\uAC00\uC561|\uACF5\uAE09\uAC00|\uBCF4\uC99D\uAE08|\uAE08\uC561|subtotal|deposit|amount)\s*[:：]?/i
   ];
   var AMOUNT_TOKEN = /([₩$€¥]\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)/;
-  var AMOUNT_EXCLUDE = /(계좌|주민|사업자|전화|연락처|휴대|팩스|번호|비율|율|%|tel|fax|phone|account|ssn|no\.|reg\.)/i;
+  var AMOUNT_EXCLUDE = /(\uACC4\uC88C|\uC8FC\uBBFC|\uC0AC\uC5C5\uC790|\uC804\uD654|\uC5F0\uB77D\uCC98|\uD734\uB300|\uD329\uC2A4|\uBC88\uD638|\uBE44\uC728|\uC728|%|tel|fax|phone|account|ssn|no\.|reg\.)/i;
   function parseAmount(text) {
     const m = AMOUNT_TOKEN.exec(text || "");
     if (!m) return null;
@@ -163,12 +166,12 @@
     const t = String(s).trim();
     const code = /\b(KRW|USD|EUR|JPY|CNY|GBP|AUD|CAD|CHF|HKD|SGD)\b/i.exec(t);
     if (code) return code[1].toUpperCase();
-    if (/원\b|원화|￦/.test(t)) return "KRW";
+    if (/\uC6D0\b|\uC6D0\uD654|￦/.test(t)) return "KRW";
     for (const [sym, c] of Object.entries(CURRENCY_SYMBOL)) if (t.includes(sym)) return c;
     return "";
   }
   function findCurrency(lines, amountSymbol) {
-    const labeled = labeledValue(lines, [/(?:통화|통화\s*코드|currency|ccy)\s*[:：]?/i]);
+    const labeled = labeledValue(lines, [/(?:\uD1B5\uD654|\uD1B5\uD654\s*\uCF54\uB4DC|currency|ccy)\s*[:：]?/i]);
     if (labeled) {
       const c = normalizeCurrency(labeled.value);
       if (c) return { value: c, line: labeled.line, at: labeled.at };
@@ -182,7 +185,7 @@
       if (c) return { value: c, line: null, at: 0 };
     }
     for (const line of lines) {
-      const sym = /[₩$€¥]|원화|￦/.exec(line.text);
+      const sym = /[₩$€¥]|\uC6D0\uD654|￦/.exec(line.text);
       if (sym) {
         const c = normalizeCurrency(sym[0]);
         if (c) return { value: c, line, at: sym.index };
@@ -191,7 +194,7 @@
     return null;
   }
   var DOCNO_LABELS = [
-    /(?:문서\s*번호|계산서\s*번호|인보이스\s*번호|승인\s*번호|관리\s*번호|invoice\s*(?:no\.?|number|#)|document\s*(?:no\.?|number|#)|doc(?:ument)?\s*#|ref(?:erence)?(?:\s*no\.?)?)\s*[:：]?/i
+    /(?:\uBB38\uC11C\s*\uBC88\uD638|\uACC4\uC0B0\uC11C\s*\uBC88\uD638|\uC778\uBCF4\uC774\uC2A4\s*\uBC88\uD638|\uC2B9\uC778\s*\uBC88\uD638|\uAD00\uB9AC\s*\uBC88\uD638|invoice\s*(?:no\.?|number|#)|document\s*(?:no\.?|number|#)|doc(?:ument)?\s*#|ref(?:erence)?(?:\s*no\.?)?)\s*[:：]?/i
   ];
   function findDocNo(lines) {
     const labeled = labeledValue(lines, DOCNO_LABELS);
@@ -206,7 +209,7 @@
     return null;
   }
   var ISSUER_LABELS = [
-    /(?:발행처|발행자|공급자명|공급자|공급\s*법인|상호|법인명|회사명|업체명|issuer|vendor|seller|biller|supplier)\s*[:：]?/i
+    /(?:\uBC1C\uD589\uCC98|\uBC1C\uD589\uC790|\uACF5\uAE09\uC790\uBA85|\uACF5\uAE09\uC790|\uACF5\uAE09\s*\uBC95\uC778|\uC0C1\uD638|\uBC95\uC778\uBA85|\uD68C\uC0AC\uBA85|\uC5C5\uCCB4\uBA85|issuer|vendor|seller|biller|supplier)\s*[:：]?/i
   ];
   function findIssuer(lines) {
     const labeled = labeledValue(lines, ISSUER_LABELS);
@@ -214,28 +217,28 @@
     for (const line of lines) {
       if (/[:：]/.test(line.text)) continue;
       if (line.text.length > 50) continue;
-      if (/(주식회사|\(주\)|㈜|회계법인|세무법인|법무법인|Inc\.|Ltd\.|LLC|LLP|Corp\.|Co\.)/.test(line.text)) {
+      if (/(\uC8FC\uC2DD\uD68C\uC0AC|\(\uC8FC\)|㈜|\uD68C\uACC4\uBC95\uC778|\uC138\uBB34\uBC95\uC778|\uBC95\uBB34\uBC95\uC778|Inc\.|Ltd\.|LLC|LLP|Corp\.|Co\.)/.test(line.text)) {
         return { value: line.text.trim(), line, at: 0 };
       }
     }
     return null;
   }
   function findDocTitle(lines) {
-    const labeled = labeledValue(lines, [/(?:문서명|제목|건명|subject|title|document\s*(?:name|type))\s*[:：]?/i]);
+    const labeled = labeledValue(lines, [/(?:\uBB38\uC11C\uBA85|\uC81C\uBAA9|\uAC74\uBA85|subject|title|document\s*(?:name|type))\s*[:：]?/i]);
     if (labeled) return { value: labeled.value, line: labeled.line, at: labeled.at };
     for (const line of lines) {
       const t = line.text.trim();
       if (!t || t.length > 40) continue;
       if (/[:：]/.test(t)) continue;
       if (/\d{3,}/.test(t)) continue;
-      if (/(합계|금액|total|amount|date|날짜|페이지|page)/i.test(t)) continue;
+      if (/(\uD569\uACC4|\uAE08\uC561|total|amount|date|\uB0A0\uC9DC|\uD398\uC774\uC9C0|page)/i.test(t)) continue;
       return { value: t, line, at: 0 };
     }
     return null;
   }
   function extractRowFromLines(lines, { page, isFirstPage }) {
     const title = isFirstPage ? findDocTitle(lines) : null;
-    const date = labeledValue(lines, [/(?:발행일|작성일|계약일|거래일|청구일|결제\s*기한|일자|invoice\s*date|issue\s*date|date\s*of\s*issue|document\s*date|date)\s*[:：]?/i]);
+    const date = labeledValue(lines, [/(?:\uBC1C\uD589\uC77C|\uC791\uC131\uC77C|\uACC4\uC57D\uC77C|\uAC70\uB798\uC77C|\uCCAD\uAD6C\uC77C|\uACB0\uC81C\s*\uAE30\uD55C|\uC77C\uC790|invoice\s*date|issue\s*date|date\s*of\s*issue|document\s*date|date)\s*[:：]?/i]);
     const dateVal = normalizeDate(date?.value || "") || (() => {
       for (const line of lines) {
         const v = normalizeDate(line.text);
@@ -249,13 +252,13 @@
     const issuer = findIssuer(lines);
     return {
       row: {
-        \uBB38\uC11C\uBA85: title ? title.value : "",
-        \uB0A0\uC9DC: dateVal,
-        \uAE08\uC561: amount ? amount.value : "",
-        \uD1B5\uD654: currency ? currency.value : "",
-        \uBC1C\uD589\uCC98: issuer ? issuer.value : "",
-        \uBB38\uC11C\uBC88\uD638: docNo ? docNo.value : "",
-        \uC6D0\uBCF8\uD398\uC774\uC9C0: String(page)
+        document_type: title ? title.value : "",
+        date: dateVal,
+        amount: amount ? amount.value : "",
+        currency: currency ? currency.value : "",
+        issuer: issuer ? issuer.value : "",
+        document_number: docNo ? docNo.value : "",
+        source_page: String(page)
       },
       located: { title, amount, currency, docNo, issuer }
     };
@@ -264,7 +267,7 @@
     const rows = [];
     pages.forEach((p, i) => {
       const { row } = extractRowFromLines(p.lines, { page: p.page ?? i + 1, isFirstPage: i === 0 });
-      const filled = CSV_COLUMNS.filter((c) => c !== "\uC6D0\uBCF8\uD398\uC774\uC9C0" && row[c]).length;
+      const filled = CSV_COLUMNS.filter((c) => c !== "source_page" && row[c]).length;
       if (filled > 0) rows.push(row);
     });
     return rows;
@@ -278,30 +281,30 @@
       if (isTaken(s, e)) return;
       taken.push([s, e]);
       findings.push({
-        \uD398\uC774\uC9C0: page,
-        \uC720\uD615: type,
-        \uAC12: value,
-        \uC704\uCE58: `x ${xAt(line, s)}, y ${Math.round(line.y)} (\uC904 \uC548 \uBB38\uC790 ${s + 1}~${e})`,
-        \uBB38\uB9E5: text.length > 43 ? text.slice(0, 40) + "\u2026" : text,
-        \uC2E0\uB8B0: confidence
+        page,
+        type,
+        value,
+        location: `x ${xAt(line, s)}, y ${Math.round(line.y)} (chars ${s + 1}-${e} in line)`,
+        context: text.length > 43 ? text.slice(0, 40) + "\u2026" : text,
+        confidence
       });
     };
     for (const m of text.matchAll(/\b\d{6}\s?[-–]\s?[1-8]\d{6}\b/g)) {
-      add("\uC8FC\uBBFC\uB4F1\uB85D\uBC88\uD638", m.index, m.index + m[0].length, m[0], "\uD328\uD134 \uC77C\uCE58");
+      add("Korean RRN", m.index, m.index + m[0].length, m[0], "pattern match");
     }
     for (const m of text.matchAll(/(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])/g)) {
-      add("SSN", m.index, m.index + m[0].length, m[0], "\uD328\uD134 \uC77C\uCE58");
+      add("SSN", m.index, m.index + m[0].length, m[0], "pattern match");
     }
     for (const m of text.matchAll(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g)) {
-      add("\uC774\uBA54\uC77C", m.index, m.index + m[0].length, m[0], "\uD328\uD134 \uC77C\uCE58");
+      add("Email", m.index, m.index + m[0].length, m[0], "pattern match");
     }
     for (const m of text.matchAll(/(?:\+82[\s-]?)?\b0\d{1,2}[-–.\s]?\d{3,4}[-–.\s]?\d{4}\b/g)) {
-      add("\uC804\uD654\uBC88\uD638", m.index, m.index + m[0].length, m[0], "\uD328\uD134 \uC77C\uCE58");
+      add("Phone", m.index, m.index + m[0].length, m[0], "pattern match");
     }
     for (const m of text.matchAll(/(?:\+1[\s-]?)?\(?\b\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/g)) {
-      add("\uC804\uD654\uBC88\uD638", m.index, m.index + m[0].length, m[0], "\uD328\uD134 \uC77C\uCE58(\uBBF8\uAD6D)");
+      add("Phone", m.index, m.index + m[0].length, m[0], "pattern match (US)");
     }
-    const acctLabel = /(?:계좌\s*번호|입금\s*계좌|계좌|account\s*(?:no\.?|number)?|acct|iban)\s*[:：]?/i.exec(text);
+    const acctLabel = /(?:\uACC4\uC88C\s*\uBC88\uD638|\uC785\uAE08\s*\uACC4\uC88C|\uACC4\uC88C|account\s*(?:no\.?|number)?|acct|iban)\s*[:：]?/i.exec(text);
     if (acctLabel) {
       const from = acctLabel.index + acctLabel[0].length;
       const rest = text.slice(from);
@@ -310,25 +313,25 @@
         const value = m[0].trim();
         const digits = value.replace(/\D/g, "");
         if (digits.length >= 8 && digits.length <= 20) {
-          add("\uACC4\uC88C\uBC88\uD638", from + m.index, from + m.index + m[0].length, value, "\uB77C\uBCA8+\uD328\uD134");
+          add("Account number", from + m.index, from + m.index + m[0].length, value, "label + pattern");
         }
       }
     }
     for (const m of text.matchAll(/(?<![\d-])\d{2,6}-\d{2,6}-\d{3,8}(?![\d-])/g)) {
       if (!isTaken(m.index, m.index + m[0].length)) {
-        add("\uACC4\uC88C\uBC88\uD638", m.index, m.index + m[0].length, m[0], "\uD328\uD134 \uCD94\uC815(\uD6C4\uBCF4)");
+        add("Account number", m.index, m.index + m[0].length, m[0], "pattern guess (candidate)");
       }
     }
-    const nameLabel = /(?:성명|이름|담당자|대표자|수신자|수신|계약자|고객명|연락\s*담당|attn|name|contact)\s*[:：]?/i.exec(text);
+    const nameLabel = /(?:\uC131\uBA85|\uC774\uB984|\uB2F4\uB2F9\uC790|\uB300\uD45C\uC790|\uC218\uC2E0\uC790|\uC218\uC2E0|\uACC4\uC57D\uC790|\uACE0\uAC1D\uBA85|\uC5F0\uB77D\s*\uB2F4\uB2F9|attn|name|contact)\s*[:：]?/i.exec(text);
     if (nameLabel) {
       const from = nameLabel.index + nameLabel[0].length;
       const rest = text.slice(from).trim();
-      const korean = /^[가-힣]{2,4}(?=\s|$)/.exec(rest);
+      const korean = /^[\uAC00-\uD7A3]{2,4}(?=\s|$)/.exec(rest);
       const latin = /^[A-Z][a-z]+(?:\s[A-Z][a-z]+){1,2}/.exec(rest);
       const hit = korean || latin;
       if (hit) {
         const start = from + (rest.length - rest.trimStart().length);
-        add("\uC774\uB984 \uD6C4\uBCF4", start, start + hit[0].length, hit[0], "\uB77C\uBCA8 \uAE30\uBC18(\uD655\uC778 \uD544\uC694)");
+        add("Name candidate", start, start + hit[0].length, hit[0], "label-based (verify)");
       }
     }
     return findings;
@@ -340,7 +343,7 @@
       const page = p.page ?? i + 1;
       for (const line of p.lines) {
         for (const f of scanLine(line, page)) {
-          const key = `${f.\uD398\uC774\uC9C0}|${f.\uC720\uD615}|${f.\uAC12}`;
+          const key = `${f.page}|${f.type}|${f.value}`;
           if (seen.has(key)) continue;
           seen.add(key);
           out.push(f);
@@ -357,24 +360,6 @@
     const lines = [CSV_COLUMNS.join(",")];
     for (const r of rows) lines.push(CSV_COLUMNS.map((c) => esc(r[c])).join(","));
     return "\uFEFF" + lines.join("\r\n") + "\r\n";
-  }
-  function displayWidth(s) {
-    let w = 0;
-    for (const ch of String(s)) {
-      const c = ch.codePointAt(0);
-      w += c >= 4352 && (c <= 4447 || c >= 11904 && c <= 42191 || c >= 44032 && c <= 55203 || c >= 63744 && c <= 64255 || c >= 65280 && c <= 65376 || c >= 65504 && c <= 65510) ? 2 : 1;
-    }
-    return w;
-  }
-  function padEndW(s, width) {
-    return String(s) + " ".repeat(Math.max(0, width - displayWidth(s)));
-  }
-  function formatFindingsTable(findings) {
-    const cols = ["\uD398\uC774\uC9C0", "\uC720\uD615", "\uAC12", "\uC704\uCE58", "\uC2E0\uB8B0"];
-    const rows = findings.map((f) => [String(f.\uD398\uC774\uC9C0), f.\uC720\uD615, f.\uAC12, f.\uC704\uCE58, f.\uC2E0\uB8B0]);
-    const widths = cols.map((c, i) => Math.max(displayWidth(c), ...rows.map((r) => displayWidth(r[i]))));
-    const line = (cells) => cells.map((c, i) => padEndW(c, widths[i])).join("  ");
-    return [line(cols), widths.map((w) => "-".repeat(w)).join("  "), ...rows.map(line)].join("\n");
   }
 
   // pdftext.mjs
@@ -405,7 +390,7 @@
   var NoTextLayerError = class extends Error {
     constructor(stats) {
       super(
-        `\uD14D\uC2A4\uD2B8 \uB808\uC774\uC5B4\uB97C \uCC3E\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4 (\uC778\uC2DD\uB41C \uBB38\uC790 ${stats.chars}\uC790, \uAE30\uC900 ${MIN_TEXT_CHARS}\uC790). \uC2A4\uCE94 \uC774\uBBF8\uC9C0 PDF\uB85C \uBCF4\uC774\uBA70 \uC774 \uBC84\uC804\uC740 OCR\uC744 \uC9C0\uC6D0\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.`
+        `Text layer not found (${stats.chars} characters recognized, threshold ${MIN_TEXT_CHARS}). This looks like a scanned image PDF, and this version does not support OCR.`
       );
       this.name = "NoTextLayerError";
       this.stats = stats;
@@ -413,7 +398,7 @@
   };
   var MODES = ["csv", "check"];
   async function runMode(pdfjsLib, bytes, mode) {
-    if (!MODES.includes(mode)) throw new Error(`\uC54C \uC218 \uC5C6\uB294 \uBAA8\uB4DC: ${mode}`);
+    if (!MODES.includes(mode)) throw new Error(`Unknown mode: ${mode}`);
     const pages = await readPdf(pdfjsLib, bytes);
     const stats = textLayerStats(pages);
     if (!stats.hasTextLayer) throw new NoTextLayerError(stats);
@@ -424,7 +409,5 @@
     const findings = scanPages(pages);
     return { mode, stats, findings };
   }
-
-  // src/docshift-entry.js
-  globalThis.DocShift = { ...core_exports, readPdf, runMode, NoTextLayerError };
+  return __toCommonJS(app_exports);
 })();
