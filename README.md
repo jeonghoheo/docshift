@@ -34,6 +34,8 @@ This is a checklist, **not a safety verdict**: zero candidates does not mean the
 - **No cloud, no uploads, no accounts, no telemetry.** Your file goes from the file picker into memory and stays there.
 - **No server, no background process, no network dependency.** There is nothing to install and nothing running after you close the tab. If `vendor/` is missing, the page shows an error and disables the drop zone rather than fetching the library from a CDN.
 - **No automatic redaction.** It points at candidates; a human decides.
+- **No table reconstruction, and no splitting one PDF into several invoices.** It reads seven invoice header fields and writes the row for that page; a PDF that holds several invoices is not divided per invoice.
+- **Windows is untested.** The v1 pass ran on macOS (Node 22); no Windows run is recorded.
 - Only PDFs, only text-layer PDFs, and only Korean and US patterns. Non-PDF files and password-protected PDFs are rejected.
 
 ## Prove it makes zero network requests
