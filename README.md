@@ -2,6 +2,20 @@
 
 **Reads the text layer of a PDF entirely inside your browser — no upload, no server, no account — and gives you either a CSV row per document page or a checklist of likely sensitive values.**
 
+## Work with me
+
+I remove manual PDF and Excel entry work for small offices: invoice fields into a CSV or Excel sheet, and a redaction check before a file leaves the office. Everything is delivered by email — no calls, no meetings.
+
+Send one sample file and I quote a fixed price before any work starts.
+
+- Audits from $300 · builds from $600
+- Builds: 30% to start, 70% on delivery
+- Scanned PDFs with no text layer need OCR, which this tool does not do — ask before assuming it is covered
+
+Contact: **iskrakr1992@gmail.com**
+
+---
+
 ## Run it (two steps)
 
 1. Download this repository: green **Code** button → **Download ZIP**, then unzip. (Or `git clone`.)
